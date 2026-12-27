@@ -1,4 +1,5 @@
 import time
+from datetime import datetime
 
 def read_cpu_times():
     with open("/proc/stat") as file:
@@ -10,17 +11,26 @@ def read_cpu_times():
     return total, idle
 
 total_before, idle_before = read_cpu_times()
-time.sleep(1)
-total_after, idle_after = read_cpu_times()
 
-total_change = total_after - total_before
-idle_change = idle_after - idle_before
+try: 
+    while True:
+        time.sleep(1)
+        total_after, idle_after = read_cpu_times()
 
-if total_change > 0:
-    busy_change = total_change - idle_change
-    cpu_usage = (busy_change / total_change) * 100
-    print(f"CPU Usage: {cpu_usage:.1f}%")
+        total_change = total_after - total_before
+        idle_change = idle_after - idle_before
 
-else: 
-    print("No CPU time elapsed. Run the sampler again.")
-    
+        if total_change > 0:
+            busy_change = total_change - idle_change
+            cpu_usage = (busy_change / total_change) * 100
+            timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+            print(f"{timestamp} CPU usage: {cpu_usage:.1f}\n")
+
+            with open("cpu_history.csv", "a") as history:
+                history.write(f"{timestamp},{cpu_usage:.1f}\n")
+                
+
+        total_before, idle_before = total_after, idle_after
+
+except KeyboardInterrupt:
+    print("\nCPU monitoring stopped.")
