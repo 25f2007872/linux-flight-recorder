@@ -21,7 +21,18 @@ with open('cpu_history.csv',
         timestamp = row[0]
         usage = float(row[1])
         samples.append((timestamp, usage))
+processes_by_time = {}
 
+try: 
+    with open("process_history.csv", newline="") as history:
+        for row in csv.reader(history):
+            timestamp, pid, start_ticks, name, usage = row
+
+            processes_by_time.setdefault(timestamp, []).append(
+                (int(pid), name, float(usage))
+            )
+except FileNotFoundError:
+    pass
 if samples: 
     average = sum(usage for timestamp, usage in samples) / len(samples)
     peak = max(samples, key=lambda sample: sample[1])
@@ -61,6 +72,13 @@ if samples:
         if consecutive == 3:
             print(f"Sustained spike detected at: {timestamp}")
 
+            matching = processes_by_time.get(timestamp, [])
+            if matching:
+                for pid, name, usage in matching:
+                    print(f" PID {pid} | {name} | {usage:.1f}% CPU")
+            
+            else:
+                print(" No process readings saved for this timestamp.")
         previous_time = current_time
 else: 
     print("No samples recorded yet.")
