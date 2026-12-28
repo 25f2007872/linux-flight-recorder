@@ -188,6 +188,7 @@ cython_debug/
 
 # local files
 cpu_history.csv
+process_history.csv
 
 # PyCharm
 #   JetBrains specific template is maintained in a separate JetBrains.gitignore that can

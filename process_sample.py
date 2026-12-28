@@ -2,6 +2,8 @@ import argparse
 import os
 import time
 from pathlib import Path
+import csv
+from datetime import datetime
 
 def read_process_times(pid):
     with open(f"/proc/{pid}/stat") as file:
@@ -76,6 +78,19 @@ def show_top_processes():
     for pid, name, usage in results[:5]:
         print(f"{pid:>8} {name:<24} {usage:>8.1f}")
 
+    timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+
+    with open("process_history.csv", "a", newline="") as history:
+        writer = csv.writer(history)
+
+        for pid, name, usage in results[:5]:
+            writer.writerow([
+                timestamp,
+                pid,
+                after[pid]["start_ticks"],
+                name,
+                f"{usage:.1f}",
+            ])
 
 def show_process(pid):
     ticks_per_second = os.sysconf("SC_CLK_TCK")
