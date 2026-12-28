@@ -44,64 +44,78 @@ def read_process_snapshot():
             "sampled_at": time.monotonic(),
         }
     return snapshot
+def show_top_processes():
+    before = read_process_snapshot()
+    time.sleep(1)
+    after = read_process_snapshot()
 
-before = read_process_snapshot()
-time.sleep(1)
-after = read_process_snapshot()
+    ticks_per_second = os.sysconf("SC_CLK_TCK")
+    results = []
 
-ticks_per_second = os.sysconf("SC_CLK_TCK")
-results = []
+    for pid, current in after.items():
+        previous = before.get(pid)
 
-for pid, current in after.items():
-    previous = before.get(pid)
+        if previous is None: 
+            continue
 
-    if previous is None: 
-        continue
+        if current["start_ticks"] != previous["start_ticks"]:
+            continue
 
-    if current["start_ticks"] != previous["start_ticks"]:
-        continue
+        elapsed = current["sampled_at"] - previous["sampled_at"]
+        tick_change = current["total_ticks"] - previous["total_ticks"]
 
-    elapsed = current["sampled_at"] - previous["sampled_at"]
-    tick_change = current["total_ticks"] - previous["total_ticks"]
+        if elapsed <= 0 or tick_change < 0:
+            continue
 
-    if elapsed <= 0 or tick_change < 0:
-        continue
+        usage = (tick_change / ticks_per_second) / elapsed * 100
+        results.append((pid, current["name"], usage))
 
-    usage = (tick_change / ticks_per_second) / elapsed * 100
-    results.append((pid, current["name"], usage))
+    results.sort(key=lambda process: process[2], reverse=True)
 
-results.sort(key=lambda process: process[2], reverse=True)
-
-print(f"{'PID':>8} {'Name':<24} {'COU %':>8}")
-for pid, name, usage in results[:5]:
-    print(f"{pid:>8} {name:<24} {usage:>8.1f}")
+    print(f"{'PID':>8} {'Name':<24} {'CPU %':>8}")
+    for pid, name, usage in results[:5]:
+        print(f"{pid:>8} {name:<24} {usage:>8.1f}")
 
 
-parser = argparse.ArgumentParser(description="Measure a process's CPU usage.")
-parser.add_argument("pid", type=int, help="PID of the process to inspect")
+def show_process(pid):
+    ticks_per_second = os.sysconf("SC_CLK_TCK")
+
+    try: 
+        name, ticks_before, start_before = read_process_times(pid)
+        time_before = time.monotonic()
+
+        time.sleep(1)
+
+        name, ticks_after, start_after = read_process_times(pid)
+        time_after = time.monotonic()
+
+    except (FileNotFoundError, ProcessLookupError, PermissionError) as error:
+        parser.exit(1, f"Cannot sample process {pid}: {error}\n")
+
+    if start_before != start_after:
+        parser.exit(1, "The PID was reused by a different process. Try again.\n")
+
+    elapsed = time_after - time_before
+    cpu_seconds = (ticks_after - ticks_before) / ticks_per_second
+    cpu_usage = cpu_seconds / elapsed * 100
+
+    print(f"PID: {pid}")
+    print(f"Name; {name}")
+    print(f"CPU usage: {cpu_usage:.1f}%")
+
+parser = argparse.ArgumentParser(description="Measure process CPU usage.")
+
+mode = parser.add_mutually_exclusive_group(required=True)
+mode.add_argument("--top", action="store_true", help="Show the five busiest processes")
+mode.add_argument("--pid", type=int, help="Measure one process by PID")
+
 args = parser.parse_args()
 
-ticks_per_second = os.sysconf("SC_CLK_TCK")
+if args.top:
+    show_top_processes()
 
-try: 
-    name, ticks_before, start_before = read_process_times(args.pid)
-    time_before = time.monotonic()
+else: 
+    if args.pid <= 0:
+        parser.error("--pid must be positive")
 
-    time.sleep(1)
-
-    name, ticks_after, start_after = read_process_times(args.pid)
-    time_after = time.monotonic()
-
-except (FileNotFoundError, ProcessLookupError, PermissionError) as error:
-    parser.exit(1, f"Cannot sample process {args.pid}: {error}\n")
-
-if start_before != start_after:
-    parser.exit(1, "The PID was reused by a different process. Try again.\n")
-
-elapsed = time_after - time_before
-cpu_seconds = (ticks_after - ticks_before) / ticks_per_second
-cpu_usage = cpu_seconds / elapsed * 100
-
-print(f"PID: {args.pid}")
-print(f"Name; {name}")
-print(f"CPU usage: {cpu_usage:.1f}%")
+    show_process(args.pid)
