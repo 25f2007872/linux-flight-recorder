@@ -1,0 +1,47 @@
+import argparse
+import os
+import time
+
+def read_process_times(pid):
+    with open(f"/proc/{pid}/stat") as file:
+        stat = file.read()
+
+    name_start = stat.index("(")
+    name_end = stat.rindex(")")
+
+    name = stat[name_start + 1:name_end]
+    fields = stat[name_end +1:].split()
+
+    total_ticks = int(fields[11]) + int(fields[12])
+    start_ticks = int(fields[19])
+
+    return name, total_ticks, start_ticks
+
+parser = argparse.ArgumentParser(description="Measure a process's CPU usage.")
+parser.add_argument("pid", type=int, help="PID of the process to inspect")
+args = parser.parse_args()
+
+ticks_per_second = os.sysconf("SC_CLK_TCK")
+
+try: 
+    name, ticks_before, start_before = read_process_times(args.pid)
+    time_before = time.monotonic()
+
+    time.sleep(1)
+
+    name, ticks_after, start_after = read_process_times(args.pid)
+    time_after = time.monotonic()
+
+except (FileNotFoundError, ProcessLookupError, PermissionError) as error:
+    parser.exit(1, f"Cannot sample process {args.pid}: {error}\n")
+
+if start_before != start_after:
+    parser.exit(1, "The PID was reused by a different process. Try again.\n")
+
+elapsed = time_after - time_before
+cpu_seconds = (ticks_after - ticks_before) / ticks_per_second
+cpu_usage = cpu_seconds / elapsed * 100
+
+print(f"PID: {args.pid}")
+print(f"Name; {name}")
+print(f"CPU usage: {cpu_usage:.1f}%")
