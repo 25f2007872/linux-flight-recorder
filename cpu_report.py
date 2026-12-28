@@ -1,5 +1,6 @@
 import argparse
 import csv
+from datetime import datetime
 
 parser = argparse.ArgumentParser(description="Summarize recorded CPU usage.")
 parser.add_argument(
@@ -39,6 +40,28 @@ if samples:
     print(f"Samples at or above {args.threshold:.1f}%: {len(high_samples)}")
     for timestamp, usage in high_samples:
         print(f"  {timestamp} - {usage:.1f}%")
+
+    consecutive = 0
+    previous_time = None
+
+    for timestamp, usage in samples:
+        current_time = datetime.fromisoformat(timestamp)
+
+        if previous_time is not None:
+            gap = (current_time - previous_time).total_seconds()
+
+            if gap <= 0 or gap > 2:
+                consecutive = 0
+
+        if usage >= args.threshold:
+            consecutive += 1
+        else: 
+            consecutive = 0
+
+        if consecutive == 3:
+            print(f"Sustained spike detected at: {timestamp}")
+
+        previous_time = current_time
 else: 
     print("No samples recorded yet.")
     
