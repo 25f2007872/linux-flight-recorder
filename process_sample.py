@@ -1,6 +1,7 @@
 import argparse
 import os
 import time
+from pathlib import Path
 
 def read_process_times(pid):
     with open(f"/proc/{pid}/stat") as file:
@@ -16,6 +17,65 @@ def read_process_times(pid):
     start_ticks = int(fields[19])
 
     return name, total_ticks, start_ticks
+def list_pids():
+    pids = []
+
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            pids.append(int(entry.name))
+
+    return sorted(pids)
+
+
+def read_process_snapshot():
+    snapshot = {}
+
+    for pid in list_pids():
+        try:
+            name, total_ticks, start_ticks = read_process_times(pid)
+
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+
+        snapshot[pid] = {
+            "name": name,
+            "total_ticks": total_ticks,
+            "start_ticks": start_ticks,
+            "sampled_at": time.monotonic(),
+        }
+    return snapshot
+
+before = read_process_snapshot()
+time.sleep(1)
+after = read_process_snapshot()
+
+ticks_per_second = os.sysconf("SC_CLK_TCK")
+results = []
+
+for pid, current in after.items():
+    previous = before.get(pid)
+
+    if previous is None: 
+        continue
+
+    if current["start_ticks"] != previous["start_ticks"]:
+        continue
+
+    elapsed = current["sampled_at"] - previous["sampled_at"]
+    tick_change = current["total_ticks"] - previous["total_ticks"]
+
+    if elapsed <= 0 or tick_change < 0:
+        continue
+
+    usage = (tick_change / ticks_per_second) / elapsed * 100
+    results.append((pid, current["name"], usage))
+
+results.sort(key=lambda process: process[2], reverse=True)
+
+print(f"{'PID':>8} {'Name':<24} {'COU %':>8}")
+for pid, name, usage in results[:5]:
+    print(f"{pid:>8} {name:<24} {usage:>8.1f}")
+
 
 parser = argparse.ArgumentParser(description="Measure a process's CPU usage.")
 parser.add_argument("pid", type=int, help="PID of the process to inspect")
