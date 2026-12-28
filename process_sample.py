@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 import csv
 from datetime import datetime
+from cpu_sample import read_cpu_times
 
 def read_process_times(pid):
     with open(f"/proc/{pid}/stat") as file:
@@ -47,9 +48,21 @@ def read_process_snapshot():
         }
     return snapshot
 def show_top_processes():
+    total_before, idle_before = read_cpu_times()
     before = read_process_snapshot()
+
     time.sleep(1)
+
     after = read_process_snapshot()
+    total_after, idle_after = read_cpu_times()
+
+    total_change = total_after - total_before
+    idle_change = idle_after - idle_before
+
+    if total_change > 0:
+        system_usage = (total_change - idle_change) / total_change * 100
+        print(f"System CPU usage: {system_usage:.1f}%")
+
 
     ticks_per_second = os.sysconf("SC_CLK_TCK")
     results = []
@@ -80,6 +93,11 @@ def show_top_processes():
 
     timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
 
+    if total_change > 0:
+        with open("cpu_history.csv", "a", newline="") as history:
+            writer = csv.writer(history)
+            writer.writerow([timestamp, f"{system_usage:.1f}"])
+            
     with open("process_history.csv", "a", newline="") as history:
         writer = csv.writer(history)
 
