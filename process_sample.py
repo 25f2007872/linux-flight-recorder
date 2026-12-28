@@ -124,13 +124,27 @@ mode = parser.add_mutually_exclusive_group(required=True)
 mode.add_argument("--top", action="store_true", help="Show the five busiest processes")
 mode.add_argument("--pid", type=int, help="Measure one process by PID")
 
+parser.add_argument(
+    "--watch", action="store_true", help="Repeat top-process sampling until Ctrl+C",
+)
+
 args = parser.parse_args()
 
-if args.top:
-    show_top_processes()
+if args.watch and not args.top:
+    partser.error("--watch requires --top")
 
-else: 
+if args.top:
+    try: 
+        while True:
+            show_top_processes()
+
+            if not args.watch:
+                break
+    
+    except KeyboardInterrupt:
+        print("\nProcess monitoring stopped.")
+else:
     if args.pid <= 0:
         parser.error("--pid must be positive")
-
+    
     show_process(args.pid)
