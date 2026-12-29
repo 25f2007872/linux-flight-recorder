@@ -227,8 +227,7 @@ Generated history files stay local through `.gitignore`.
   evidence of activity during that interval.
 - The last high-reading timestamp identifies the last observed high
   sample. It does not establish the exact time an incident ended.
-- `cpu_report.py` validates row fields. `process_report.py` currently
-  expects valid process-history rows.
+- Both reports validate row fields and count skipped invalid records.
 
 ## Learning milestones completed
 
