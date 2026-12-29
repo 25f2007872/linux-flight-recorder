@@ -1,0 +1,16 @@
+</> INI
+
+[Unit]
+Description=Linux Flight Recorder CPU monitoring
+
+[Service]
+Type=exec
+WorkingDirectory=%h/projects/linux-flight-recorder
+ExecStart=/usr/bin/python3 -u %h/projects/linux-flight-recorder/process_sample.py --top --watch
+Restart=on-failure
+RestartSec=5
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=default.target
