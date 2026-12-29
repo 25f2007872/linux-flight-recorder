@@ -1,6 +1,6 @@
 import argparse
 import csv
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 parser = argparse.ArgumentParser(description="Summarize recorded CPU usage.")
@@ -124,5 +124,27 @@ if samples:
                 print(f"    PID {pid} | {name} | {usage:.1f}% CPU")
         else:
             print("  No process readings saved for the peak timestamp.")
+        
+        window_start = datetime.fromisoformat(start) - timedelta(seconds=5)
+        window_end = datetime.fromisoformat(last_high) + timedelta(seconds=5)
+
+        print("  CPU timeline (up to 5 seconds before and after):")
+
+        for sample_time, sample_usage in samples:
+            sample_datetime = datetime.fromisoformat(sample_time)
+
+            if window_start <= sample_datetime <= window_end:
+                if sample_datetime < datetime.fromisoformat(start):
+                    phase = "before"
+                elif sample_datetime > datetime.fromisoformat(last_high):
+                    phase = "after"
+                else:
+                    phase = "incident"
+                
+                print(
+                    f"  {sample_time} | "
+                    f"{sample_usage:5.1f}% | {phase}"
+                )
+
 else:
     print("No samples recorded yet.")
